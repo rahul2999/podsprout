@@ -1,0 +1,14 @@
+{
+  "changes": [
+    {
+      "id": 52,
+      "title": "Corrected Example Title",
+      "artist": "Example Artist",
+      "album": "Example Album",
+      "year": 2001,
+      "track": 1,
+      "trackcount": 10,
+      "cover": "../covers/example.jpg"
+    }
+  ]
+}

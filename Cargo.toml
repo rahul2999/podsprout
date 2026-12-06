@@ -1,0 +1,35 @@
+[package]
+name = "podsprout"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "A small, careful music manager for iPod nano 3G"
+license = "MIT AND BSD-3-Clause"
+readme = "README.md"
+keywords = ["ipod", "music", "cli", "metadata"]
+categories = ["command-line-utilities", "multimedia::audio"]
+include = ["src/**", "assets/**", "third-party/**", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"]
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+fs2 = "0.4"
+hmac = "0.12"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+lofty = "0.25"
+rand = "0.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"
+sha2 = "0.10"
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+# Keep unwinding: recovery on ordinary failures must remain available.

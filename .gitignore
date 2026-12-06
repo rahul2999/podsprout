@@ -12,3 +12,13 @@ ArtworkDB
 !tests/fixtures/tone.m4a
 !tests/fixtures/tone.mp3
 !tests/fixtures/tone.flac
+/config.json
+/labels.json
+/categories.json
+/inventory.*
+/song-list.*
+/backups/
+/plans/
+/snapshots/
+/data/
+/profile*
