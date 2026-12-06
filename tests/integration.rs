@@ -178,6 +178,43 @@ fn snapshot_restores_music_and_can_recover_corrupt_library() {
     assert!(!d.root.join(second).exists());
 }
 #[test]
+fn snapshot_rejects_missing_track_or_linked_artwork() {
+    let mut d = Device::new();
+    d.add("First Song", "Acoustic");
+    let track = &d.ctx.lib().unwrap().tracks[0];
+    let cache = fs::read_dir(d.root.join("iPod_Control/Artwork"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "ithmb"))
+        .unwrap();
+    for (path, reason) in [
+        (d.root.join(&track.path), "Audio file is missing"),
+        (cache, "Missing/truncated thumbnail cache"),
+        (d.root.join(ART), "linked artwork is missing"),
+    ] {
+        let bytes = fs::read(&path).unwrap();
+        fs::remove_file(&path).unwrap();
+        let error = service::snapshot(&d.ctx).unwrap_err();
+        assert!(format!("{error:#}").contains(reason), "{error:#}");
+        assert!(
+            service::saved_items(&d.ctx.state, "snapshots")
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            fs::read_dir(d.ctx.state.join("snapshots")).unwrap().count(),
+            0
+        );
+        fs::write(path, bytes).unwrap();
+    }
+    assert!(
+        service::snapshot(&d.ctx)
+            .unwrap()
+            .join("manifest.json")
+            .is_file()
+    );
+}
+#[test]
 fn stale_and_modified_plans_fail_before_device_mutations() {
     let mut d = Device::new();
     let mut plan =
@@ -190,6 +227,36 @@ fn stale_and_modified_plans_fail_before_device_mutations() {
     fs::write(plan.folder.join("files").join(DB), b"staging was modified").unwrap();
     assert!(service::apply(&mut d.ctx, &mut plan).is_err());
     assert_eq!(fs::read(d.root.join(DB)).unwrap(), original);
+}
+#[test]
+fn committed_transaction_keeps_backup_when_plan_save_fails() {
+    let mut d = Device::new();
+    d.add("First Song", "Acoustic");
+    let id = d.ctx.lib().unwrap().tracks[0].id;
+    let mut plan = service::playlist(&d.ctx, "Example Mix", &[id], false).unwrap();
+    let saved_plan = plan.folder.join("plan.json");
+    let backup = transaction::apply(&mut plan, &d.root, &d.ctx.state, GUID, |stage| {
+        if stage.is_none() {
+            fs::remove_file(&saved_plan)?;
+            fs::create_dir(&saved_plan)?;
+        }
+        Ok(())
+    })
+    .unwrap();
+
+    assert_eq!(plan.data.status, "applied");
+    assert_eq!(plan.data.backup, Some(backup.clone()));
+    assert!(backup.join("files").join(DB).is_file());
+    assert!(service::restore(&d.ctx, &backup).is_ok());
+    d.ctx.reload().unwrap();
+    assert!(
+        d.ctx
+            .lib()
+            .unwrap()
+            .playlists
+            .iter()
+            .any(|p| p.name == "Example Mix")
+    );
 }
 #[test]
 fn failed_postvalidation_rolls_back_every_written_file() {
@@ -339,6 +406,90 @@ fn conversion_uses_optional_ffmpeg_when_available() {
     let (audio, converted) = media::prepare(&fixture("tone.flac"), temp.path()).unwrap();
     assert!(converted);
     assert_eq!(media::info(&audio).unwrap().format, "alac");
+    media::decode(&audio).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn youtube_webm_fallback_imports_as_alac_with_source_metadata() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let Some(ffmpeg) = media::helper("ffmpeg") else {
+        eprintln!("FFmpeg not installed; WebM conversion integration check skipped");
+        return;
+    };
+    let mut d = Device::new();
+    let webm = d.temp.path().join("tone.webm");
+    let encoded = Command::new(ffmpeg)
+        .args(["-nostdin", "-v", "error", "-i"])
+        .arg(fixture("tone.flac"))
+        .args(["-c:a", "libopus"])
+        .arg(&webm)
+        .output()
+        .unwrap();
+    assert!(
+        encoded.status.success(),
+        "{}",
+        String::from_utf8_lossy(&encoded.stderr)
+    );
+
+    let downloader = d.temp.path().join("fake-yt-dlp");
+    fs::write(
+        &downloader,
+        r#"#!/bin/sh
+set -eu
+while [ "$1" != "--output" ]; do shift; done
+base=${2%.%(ext)s}
+cp "$PODSPROUT_TEST_WEBM" "$base.webm"
+printf '%s\n' '{"title":"WebM example","channel":"Test Channel"}' > "$base.info.json"
+printf '%s\n' "$base.webm"
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&downloader, fs::Permissions::from_mode(0o700)).unwrap();
+    let url = "https://www.youtube.com/watch?v=abcdefghijk";
+    let add = || {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_podsprout"));
+        cmd.arg("--state")
+            .arg(&d.ctx.state)
+            .arg("--device")
+            .arg(&d.root)
+            .args(["--guid", GUID, "--json", "add", url, "--yes"])
+            .env("PODSPROUT_YT_DLP", &downloader)
+            .env("PODSPROUT_TEST_WEBM", &webm);
+        cmd
+    };
+    let missing_helper = add()
+        .env("PODSPROUT_FFMPEG", d.temp.path().join("missing-ffmpeg"))
+        .output()
+        .unwrap();
+    assert!(!missing_helper.status.success());
+    assert!(String::from_utf8_lossy(&missing_helper.stderr).contains("Install FFmpeg"));
+    assert_eq!(fs::read(d.root.join(DB)).unwrap(), empty_database());
+
+    let result = add().output().unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    d.ctx.reload().unwrap();
+    let track = &d.ctx.lib().unwrap().tracks[0];
+    assert_eq!(track.meta.title, "WebM example");
+    assert_eq!(track.meta.artist, "Unknown Artist");
+    let audio = d.root.join(&track.path);
+    assert!(track.path.ends_with(".m4a"));
+    assert_eq!(media::source_url(&audio).unwrap().as_deref(), Some(url));
+    let info = media::info(&audio).unwrap();
+    assert_eq!(
+        (
+            info.format.as_str(),
+            info.sample_rate,
+            info.channels,
+            info.bits
+        ),
+        ("alac", 44100, 2, 16)
+    );
     media::decode(&audio).unwrap();
 }
 #[test]
@@ -496,6 +647,40 @@ fn cli_dry_run_apply_json_and_relative_export_work_end_to_end() {
     assert!(d.temp.path().join("inventory.json").is_file());
     d.ctx.reload().unwrap();
     assert_eq!(d.ctx.lib().unwrap().tracks.len(), 1);
+}
+
+#[test]
+fn cli_apply_reports_success_and_backup_when_local_labels_are_corrupt() {
+    let mut d = Device::new();
+    let plan = service::add(&d.ctx, &[d.input("New Song", "Focus")], None, false, true).unwrap();
+    let labels = d.ctx.state.join("labels.json");
+    fs::write(&labels, b"{").unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_podsprout"))
+        .arg("--state")
+        .arg(&d.ctx.state)
+        .arg("--device")
+        .arg(&d.root)
+        .args(["--guid", GUID, "--json", "apply"])
+        .arg(&plan.folder)
+        .arg("--yes")
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("iPod update applied") && stderr.contains("local category labels"),
+        "{stderr}"
+    );
+    let output: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(output["status"], "applied");
+    let backup = std::path::Path::new(output["backup"].as_str().unwrap());
+    assert!(backup.join("files").join(DB).is_file());
+    let persisted = transaction::Plan::load(&plan.folder).unwrap();
+    assert_eq!(persisted.data.status, "applied");
+    assert_eq!(persisted.data.backup.as_deref(), Some(backup));
+    assert_eq!(fs::read(labels).unwrap(), b"{");
+    d.ctx.reload().unwrap();
+    assert_eq!(d.ctx.lib().unwrap().tracks[0].meta.title, "New Song");
 }
 
 #[test]

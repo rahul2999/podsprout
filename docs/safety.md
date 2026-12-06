@@ -18,11 +18,15 @@ Plans: `draft → prepared → applied`. Failed updates become `rolled_back` or 
 
 Backup journals: `backing_up → applying → complete`. Attempts are persisted before each replacement. Replacements use a temporary file, file sync, atomic rename and directory sync. The journal is durable evidence for an interrupted run; a filesystem/device can still lose data during physical removal or power failure.
 
-Ordinary returned errors attempt rollback. Panics, SIGKILL, power loss and a disconnected device may prevent automatic rollback. Reconnect and use the saved journal/backup after inspecting the current state. Never claim a multi-file device update is a single atomic transaction.
+Errors while replacing or validating device files trigger a rollback attempt. Once the live library passes validation, the CLI reports the update as applied and prints the backup path. Failures to finalize local records, reload the library, or save category labels produce warnings. Keep the backup and check those warnings before retrying.
+
+Panics, SIGKILL, power loss and a disconnected device may prevent automatic rollback. Reconnect and use the saved journal and backup after inspecting the current state. Never claim a multi-file device update is a single atomic transaction.
 
 ## Restore behavior
 
 Transaction undo restores expected changed files only, refuses later edits and requires newer changes to be undone first. A full snapshot restores the saved media/artwork/library state and deliberately removes later music/cache files. Device settings outside these areas are not restored or removed.
+
+A full snapshot checks that the copied database matches the live database and passes signature validation. It verifies the copied audio and linked artwork that the database references before saving the manifest. Songs can have no cover, but missing tracks or broken artwork links cause the snapshot to fail.
 
 Restoration can stage a valid saved library even if the current signature is damaged. Arbitrary corrupt live contents may not match an incremental backup's expected hashes; a full snapshot can be necessary. A restore makes another backup when applied. Old prototype backup formats are not accepted as this format.
 

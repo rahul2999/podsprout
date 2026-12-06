@@ -41,9 +41,11 @@ The core has no HTTP/TLS or asynchronous runtime. Native metadata/image librarie
 6. Persist a completed plan and present its details.
 7. On confirmation, lock the device, recheck baseline/stage hashes and validate the staged library.
 8. Back up replaced files, persist the journal and copy media/caches before publishing ArtworkDB and iTunesDB.
-9. Validate the live result, complete the journal and save local category labels.
+9. Validate the live result, then finalize the local journal and plan and save local category labels. Local failures after validation warn and preserve the applied result and backup path.
 
 `--dry-run` can download and stage local files but does not write to the iPod. An unfinished plan remains `draft`; only completed `prepared` plans may apply.
+
+Full snapshots validate the signed database and referenced audio and artwork against the copied files before writing the manifest.
 
 ## Preservation and compatibility
 

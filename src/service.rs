@@ -245,14 +245,28 @@ pub fn verify(
     decode: bool,
     strict_art: bool,
 ) -> Result<Verification> {
+    let path = if let Some(plan) = plan {
+        plan.get(&ctx.root, DB)?
+    } else {
+        device_path(&ctx.root, DB)?
+    };
+    let lib = Library::parse(fs::read(path)?, &ctx.guid)?;
+    verify_library(&lib, &ctx.root, plan, decode, strict_art)
+}
+fn verify_library(
+    lib: &Library,
+    root: &Path,
+    plan: Option<&Plan>,
+    decode: bool,
+    strict_art: bool,
+) -> Result<Verification> {
     let get = |rel: &str| {
         if let Some(p) = plan {
-            p.get(&ctx.root, rel)
+            p.get(root, rel)
         } else {
-            device_path(&ctx.root, rel)
+            device_path(root, rel)
         }
     };
-    let lib = Library::parse(fs::read(get(DB)?)?, &ctx.guid)?;
     let mut out = Verification {
         tracks: lib.tracks.len(),
         signature: "valid".into(),
@@ -302,7 +316,7 @@ pub fn verify(
             out.issues.push(format!("{}: {e:#}", t.meta.title));
         }
     }
-    match artwork::verify(&lib, &ctx.root, plan) {
+    match artwork::verify(lib, root, plan) {
         Ok(report) => out.artwork = Some(report),
         Err(e) => out.issues.push(format!("Artwork cache: {e:#}")),
     }
@@ -339,11 +353,20 @@ pub fn apply(ctx: &mut Context, plan: &mut Plan) -> Result<PathBuf> {
         );
         Ok(())
     })?;
-    ctx.reload()?;
-    let mut labels = ctx.labels()?;
-    labels.extend(plan.data.labels.clone());
-    if let Err(e) = ctx.save_labels(&labels) {
-        eprintln!("iPod update succeeded; local category labels could not be saved: {e}");
+    if let Err(error) = ctx.reload() {
+        ctx.library = None;
+        eprintln!("Warning: iPod update applied, but the library could not be reloaded: {error:#}");
+    }
+    if !plan.data.labels.is_empty() {
+        let saved = ctx.labels().and_then(|mut labels| {
+            labels.extend(plan.data.labels.clone());
+            ctx.save_labels(&labels)
+        });
+        if let Err(error) = saved {
+            eprintln!(
+                "Warning: iPod update applied, but local category labels could not be saved: {error:#}"
+            );
+        }
     }
     Ok(backup)
 }
@@ -593,6 +616,8 @@ pub fn add(
         let (audio, converted) = media::prepare(&source, &folder.join("prepared"))?;
         let mut cover = if let Some(image) = &entry.cover {
             Some(media::image_input(image, &folder)?)
+        } else if media::is_webm(&source) {
+            None
         } else {
             media::cover(&source)?
         };
@@ -874,8 +899,18 @@ struct Snapshot {
 pub fn snapshot(ctx: &Context) -> Result<PathBuf> {
     let _ = ctx.lib()?;
     let folder = ctx.state.join("snapshots").join(transaction::unique_id());
-    fs::create_dir_all(&folder)?;
-    let before = hash(&device_path(&ctx.root, DB)?)?;
+    fs::create_dir_all(folder.parent().context("No snapshot directory")?)?;
+    fs::create_dir(&folder)?;
+    if let Err(error) = copy_snapshot(ctx, &folder) {
+        let _ = fs::remove_dir_all(&folder);
+        return Err(error);
+    }
+    Ok(folder)
+}
+fn copy_snapshot(ctx: &Context, folder: &Path) -> Result<()> {
+    let live_db = device_path(&ctx.root, DB)?;
+    let before = hash(&live_db)?;
+    let copied = folder.join("files");
     let mut paths = vec![];
     for directory in ["iTunes", "Artwork", "Music"] {
         collect_files(
@@ -888,7 +923,7 @@ pub fn snapshot(ctx: &Context) -> Result<PathBuf> {
     for rel in paths {
         let source = device_path(&ctx.root, &rel)?;
         let expected = hash(&source)?;
-        let target = folder.join("files").join(&rel);
+        let target = copied.join(&rel);
         fs::create_dir_all(target.parent().context("No backup directory")?)?;
         fs::copy(&source, &target)?;
         ensure!(
@@ -897,8 +932,27 @@ pub fn snapshot(ctx: &Context) -> Result<PathBuf> {
         );
         files.insert(rel, expected);
     }
+    let lib = Library::parse(fs::read(device_path(&copied, DB)?)?, &ctx.guid)?;
+    let report = verify_library(&lib, &copied, None, false, false)?;
     ensure!(
-        hash(&device_path(&ctx.root, DB)?)? == before,
+        report.issues.is_empty(),
+        "Snapshot did not verify: {}",
+        report.issues.join("; ")
+    );
+    let missing_artwork: HashSet<_> = report
+        .artwork
+        .context("Snapshot has no artwork report")?
+        .missing
+        .into_iter()
+        .collect();
+    ensure!(
+        !lib.tracks
+            .iter()
+            .any(|t| t.artwork_id != 0 && missing_artwork.contains(&t.id)),
+        "Snapshot did not verify: linked artwork is missing or incomplete"
+    );
+    ensure!(
+        files.get(DB) == Some(&before) && hash(&live_db)? == before,
         "Library changed during snapshot; retry with syncing closed"
     );
     atomic_json(
@@ -909,8 +963,7 @@ pub fn snapshot(ctx: &Context) -> Result<PathBuf> {
             guid: ctx.guid.clone(),
             files,
         },
-    )?;
-    Ok(folder)
+    )
 }
 pub fn restore(ctx: &Context, backup: &Path) -> Result<Plan> {
     let value: Value = serde_json::from_reader(File::open(backup.join("manifest.json"))?)?;

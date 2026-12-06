@@ -10,5 +10,8 @@
 - Searchable Material for MkDocs site with light and dark themes, installation and command reference pages, and GitHub Pages publishing.
 - Staged writes, verified backups, write-ahead journal, rollback and snapshot restoration.
 - Synthetic integration tests, public-data checks, CI/release workflows and contributor/agent/design docs.
+- Full snapshots validate the copied library, audio, and linked artwork before reporting success.
+- A verified device update keeps its success status and backup path if local bookkeeping fails.
+- YouTube's WebM/Opus fallback converts to Apple Lossless with FFmpeg.
 
 The Rust implementation has not completed a physical-device playback validation gate. No claim of support for untested models is made.

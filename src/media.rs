@@ -334,15 +334,24 @@ pub fn decode(path: &Path) -> Result<()> {
         .args(["-map", "0:a:0", "-f", "null", "-"]))?;
     Ok(())
 }
+pub(crate) fn is_webm(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("webm"))
+}
 pub fn prepare(source: &Path, folder: &Path) -> Result<(PathBuf, bool)> {
     fs::create_dir_all(folder)?;
-    let properties = info(source)?;
-    let dest = folder.join(if properties.format == "mp3" {
+    // The downloader can select WebM when AAC is unavailable. Lofty cannot parse it.
+    let webm = is_webm(source);
+    let native = (!webm)
+        .then(|| info(source))
+        .transpose()?
+        .filter(compatible);
+    let dest = folder.join(if native.as_ref().is_some_and(|p| p.format == "mp3") {
         "audio.mp3"
     } else {
         "audio.m4a"
     });
-    let converted = !compatible(&properties);
+    let converted = native.is_none();
     if !converted {
         fs::copy(source, &dest)?;
         ensure!(
@@ -350,9 +359,16 @@ pub fn prepare(source: &Path, folder: &Path) -> Result<(PathBuf, bool)> {
             "Audio copy changed"
         );
     } else {
-        let ff=helper("ffmpeg").context("This format needs conversion. Install FFmpeg; podsprout doctor shows optional helpers.")?;
-        run(Command::new(ff)
-            .args(["-nostdin", "-v", "error", "-y", "-i"])
+        let ff = helper("ffmpeg").context(
+            "This format needs conversion. Install FFmpeg; podsprout doctor shows optional helpers.",
+        )?;
+        let mut command = Command::new(ff);
+        command.args(["-nostdin", "-v", "error", "-xerror", "-y"]);
+        if webm {
+            command.args(["-f", "matroska"]);
+        }
+        run(command
+            .arg("-i")
             .arg(source)
             .args([
                 "-map",
