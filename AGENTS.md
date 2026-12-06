@@ -14,6 +14,7 @@ Read `docs/design.md`, `docs/safety.md` and the relevant module. Preserve unknow
 - `cargo clippy --locked --all-targets -- -D warnings`
 - `cargo test --locked --all-targets`
 - `cargo build --locked --release`
+- For docs changes, run `python -m mkdocs build --strict` after installing `requirements-docs.txt` in a virtual environment. See [CONTRIBUTING.md](CONTRIBUTING.md#documentation-site).
 
 Tests use generated signals and temporary directories. Never test a write on a physical iPod unless the user explicitly requests that device action. Changes to the parser, writer, artwork or transaction logic require meaningful regression tests. Do not weaken a test to accommodate a broken writer.
 

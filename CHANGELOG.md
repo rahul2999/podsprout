@@ -7,6 +7,7 @@
 - Metadata edits, embedded covers and native nano artwork with incremental reuse.
 - Arbitrary playlists and explicit category labels.
 - Inventory export, reviewed-list comparisons and optional local screenshot OCR.
+- Searchable MkDocs documentation with a first-import quickstart and GitHub Pages publishing.
 - Staged writes, verified backups, write-ahead journal, rollback and snapshot restoration.
 - Synthetic integration tests, public-data checks, CI/release workflows and contributor/agent/design docs.
 

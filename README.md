@@ -8,7 +8,9 @@ Add songs, fix tags and artwork, manage playlists, and keep verified backups—f
 
 ## Get started
 
-Download the binary for your computer from [Releases](../../releases), or build from source:
+The searchable documentation covers installation, imports, optional helpers, and recovery. [Podsprout documentation](https://rahul2999.github.io/podsprout/) · [Quickstart source](docs/quickstart.md)
+
+Download the binary for your computer from [Releases](https://github.com/rahul2999/podsprout/releases), or build from source:
 
 ```sh
 cargo build --locked --release
@@ -54,7 +56,7 @@ Compatible MP3 and AAC-LC files are copied without re-encoding. Apple Lossless i
 
 Artwork is embedded in the song **and** stored in the iPod's four native thumbnail formats. Imports reuse unchanged native artwork instead of rebuilding every image. Local imports work offline. Online cover lookup is opt-in (`--fetch-art` / `artwork --fetch`), and requires an exact normalized artist-and-album match. Existing images are validated structurally, not authenticated as the correct release artwork. Supply an explicit cover when needed.
 
-You choose playlist and category names; none are preconfigured. Missing artwork is reported without inventing a cover; `--require-art` requires every song to have one. [Full usage and examples →](docs/usage.md)
+Choose playlist names directly and set custom category names in a batch manifest. Missing artwork is reported without inventing a cover; `--require-art` requires every song to have one. [Full usage and examples →](docs/usage.md)
 
 ## Small core, optional helpers
 

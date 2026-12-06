@@ -1,5 +1,7 @@
 # Usage
 
+For installation and a first import, start with the [quickstart](quickstart.md).
+
 ## Device setup
 
 Connect the iPod and wait for its filesystem to mount. On macOS mounts are normally under `/Volumes`; on Linux they can be under `/media`, `/run/media` or `/mnt`. Podsprout searches these locations and refuses to choose between multiple candidates.
@@ -57,12 +59,11 @@ Existing images are not automatically authenticated. For a wrong image, set an e
 ```sh
 podsprout playlist "My Mix" 52 53 54
 podsprout playlist "My Mix" 55 --append
-podsprout add "song.m4a" --category "Acoustic"
-podsprout label "Focus" 52 53
+podsprout add --manifest examples/songs.json --dry-run
 podsprout organize --dry-run
 ```
 
-Playlist names and categories are arbitrary; no personal presets are included. A category is a named playlist maintained from explicit local labels. Selecting an existing playlist as a category adopts its current members without overriding explicit labels. `label` saves categories locally; `organize` refreshes those playlists in title order. Empty registered categories can be cleared. Unclassified songs remain in the main library.
+Choose playlist names with `playlist` or `add --playlist`. Use the manifest’s `category` field for a custom category name. Run `podsprout label --help` and `podsprout add --help` for the category values accepted directly on the command line. A category is a named playlist maintained from explicit local labels. Selecting an existing playlist as a category adopts its current members without overriding explicit labels. `label` saves categories locally; `organize` refreshes those playlists in title order. Empty registered categories can be cleared. Unclassified songs remain in the main library.
 
 Normal imports append to selected playlists. Explicit playlist replacement/organization turns the selected playlist into a regular playlist; smart rules on that selected playlist are lost. Unrelated playlists are preserved; smart rules are not recalculated automatically. The main library cannot be replaced as a user playlist.
 

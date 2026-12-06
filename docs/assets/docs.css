@@ -1,0 +1,129 @@
+:root {
+    --pod-accent: #16634a;
+    --pod-link: #16634a;
+    --pod-surface: #edf6f1;
+    --pod-code: #142622;
+    --pod-code-text: #e3f3eb;
+}
+
+[data-bs-theme="dark"] {
+    --pod-accent: #16634a;
+    --pod-link: #9de3c2;
+    --pod-surface: #20312d;
+}
+
+body::before {
+    background: none;
+}
+
+a:not(.nav-link, .navbar-brand, .btn, .dropdown-item) {
+    color: var(--pod-link);
+}
+
+.navbar.bg-dark {
+    background-color: #142622 !important;
+}
+
+.navbar-brand {
+    font-weight: 700;
+    letter-spacing: -.02em;
+}
+
+main {
+    min-width: 0;
+}
+
+main > h1 {
+    font-weight: 700;
+    letter-spacing: -.035em;
+}
+
+main h2 {
+    margin-top: 1.8rem;
+    font-weight: 650;
+}
+
+main pre {
+    border-radius: .6rem;
+    padding: .85rem 1rem;
+}
+
+main pre code {
+    font-size: .875rem;
+    line-height: 1.65;
+}
+
+.doc-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: clamp(1.5rem, 5vw, 4rem);
+    align-items: center;
+    padding: clamp(1.5rem, 5vw, 4rem);
+    margin: 1rem 0 2rem;
+    border-radius: 1.25rem;
+    background: var(--pod-surface);
+}
+
+.doc-hero h1 {
+    margin: 0 0 .85rem;
+    font-size: clamp(2.15rem, 5vw, 3.6rem);
+    line-height: 1.05;
+    font-weight: 750;
+    letter-spacing: -.055em;
+}
+
+.doc-hero p {
+    max-width: 40ch;
+    font-size: 1.08rem;
+}
+
+.doc-hero pre,
+.doc-hero pre code {
+    background: var(--pod-code);
+    color: var(--pod-code-text);
+    border: 0;
+}
+
+.doc-hero pre {
+    margin-bottom: 0;
+}
+
+.doc-hero .btn {
+    --bs-btn-bg: var(--pod-accent);
+    --bs-btn-border-color: var(--pod-accent);
+    --bs-btn-hover-bg: #114d39;
+    --bs-btn-hover-border-color: #114d39;
+    --bs-btn-active-bg: #103e31;
+    --bs-btn-active-border-color: #103e31;
+    color: #fff;
+    margin-top: .4rem;
+}
+
+.doc-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.8rem;
+}
+
+.doc-grid > div {
+    border: 1px solid var(--bs-border-color);
+    border-radius: .75rem;
+    padding: 1.15rem;
+}
+
+.doc-grid h2 {
+    margin: 0 0 .5rem;
+    font-size: 1.15rem;
+}
+
+.doc-grid p:last-child {
+    margin-bottom: 0;
+}
+
+@media (max-width: 767px) {
+    .doc-hero,
+    .doc-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
