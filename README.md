@@ -8,7 +8,7 @@ Add songs, fix tags and artwork, manage playlists, and keep verified backups—f
 
 ## Get started
 
-The searchable documentation covers installation, imports, optional helpers, and recovery. [Podsprout documentation](https://rahul2999.github.io/podsprout/) · [Quickstart source](docs/quickstart.md)
+The searchable documentation covers installation, imports, optional helpers, and recovery. [Podsprout documentation](https://rahul2999.github.io/podsprout/) · [Installation](docs/installation.md) · [Command reference](docs/cli.md)
 
 Download the binary for your computer from [Releases](https://github.com/rahul2999/podsprout/releases), or build from source:
 

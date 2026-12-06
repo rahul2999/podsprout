@@ -1,6 +1,6 @@
 # Usage
 
-For installation and a first import, start with the [quickstart](quickstart.md).
+Start with [installation](installation.md) and the [quickstart](quickstart.md). See the [command reference](cli.md) for an overview of commands and global options.
 
 ## Device setup
 

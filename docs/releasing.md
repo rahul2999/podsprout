@@ -2,7 +2,7 @@
 
 ## Pull requests
 
-Work on a feature branch. Run formatting, warning-free Clippy, integration tests, public-file checks and a release build. Push the branch and open a PR. Wait for the macOS/Linux and minimum-Rust checks to pass before merging to `main`. Never push a failing implementation into main to avoid a PR check.
+Work on a feature branch. Run formatting, warning-free Clippy, integration tests, public-file checks and a release build. Push the branch and open a PR. Wait for the applicable CI checks to pass before squash merging into `main`. GitHub deletes merged remote branches automatically.
 
 GitHub Actions are pinned to immutable commits. Review upgrades and maintain the pinned development toolchain. The crate's minimum compiler is tested separately. Optional Linux conversion tests use FFmpeg; other core tests do not depend on helpers.
 
