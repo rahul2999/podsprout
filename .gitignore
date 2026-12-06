@@ -1,0 +1,14 @@
+/target/
+/dist/
+.podsprout/
+*.m4a
+*.mp3
+*.flac
+*.ithmb
+iTunesDB
+ArtworkDB
+.DS_Store
+.env
+!tests/fixtures/tone.m4a
+!tests/fixtures/tone.mp3
+!tests/fixtures/tone.flac
