@@ -1,0 +1,14 @@
+{
+  "songs": [
+    {
+      "source": "../audio/example.m4a",
+      "title": "Example Song",
+      "artist": "Example Artist",
+      "album": "Example Album",
+      "albumartist": "Example Artist",
+      "year": 2001,
+      "cover": "../covers/example.jpg",
+      "category": "Acoustic"
+    }
+  ]
+}

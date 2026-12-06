@@ -1,0 +1,6 @@
+{
+  "songs": [
+    {"title": "Example Song", "artist": "Example Artist"},
+    {"title": "Another Example"}
+  ]
+}
