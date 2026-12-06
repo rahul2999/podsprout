@@ -24,7 +24,7 @@ All device changes must be staged through `transaction::Plan`; no command may wr
 
 ## Privacy and public artifacts
 
-Do not commit real music, real library databases, device GUIDs, personal profiles, local paths, downloaded images, credentials, backups, generated plans or user inventories. Test assets must be synthetic and documented in `tests/fixtures/README.md`. Do not copy the old personalized Python tool into this repository. The public tool must work without the original chat or its workspace.
+Do not commit real music, real library databases, device GUIDs, personal profiles, local paths, downloaded images, credentials, backups, generated plans or user inventories. Test assets must be synthetic and documented in `tests/fixtures/README.md`. Do not copy the old personalized Python tool into this repository. The public tool must work without the original chat or its workspace. Keep branch names, commit messages, pull request titles and descriptions, and documentation focused on Podsprout. Treat other repositories supplied as design references as private guidance.
 
 ## Helpers and networking
 

@@ -29,6 +29,6 @@ Open the preview URL printed by MkDocs. Before opening a PR, run `.venv-docs/bin
 
 Keep documentation examples synthetic and put public site assets in `docs/assets/`.
 
-Material for MkDocs is pinned to match Rahul TeX. Upstream critical fixes and security updates end on 5 May 2027. Review the [upstream migration guide](https://zensical.org/docs/compatibility/mkdocs/migration/) when updating the theme.
+The docs build uses a pinned Material for MkDocs version. Upstream critical fixes and security updates end on 5 May 2027. Review the [upstream migration guide](https://zensical.org/docs/compatibility/mkdocs/migration/) when updating the theme.
 
 Original code is MIT licensed. Retain BSD-3-Clause attribution for the adapted hash58 algorithm and the licenses of dependencies. Synthetic fixture provenance is in `tests/fixtures/README.md`.
