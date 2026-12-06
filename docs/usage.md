@@ -37,6 +37,8 @@ Imports skip a repeat stored source URL or matching normalized title/artist. Thi
 
 Individual YouTube watch, youtu.be, shorts and live URLs are accepted. Radio/playlist parameters are removed. Generic uploads retain `Unknown Artist` when a performer is not established; uploader names and upload dates are not used as release metadata. The video's thumbnail is a labelled fallback, not a verified album cover. Override questionable fields in the manifest. Login/DRM/access restrictions are not bypassed.
 
+YouTube imports prefer AAC-LC and preserve compatible streams. When yt-dlp selects WebM/Opus instead, Podsprout uses FFmpeg to create a 16-bit, 44.1 kHz stereo Apple Lossless file. Install FFmpeg if this fallback is needed.
+
 ## Edits and artwork
 
 ```sh
@@ -89,7 +91,7 @@ podsprout plans
 podsprout restore /path/to/backup --dry-run
 ```
 
-Every applied update backs up replaced files. `backup` additionally takes a full music/artwork/library snapshot. Allow enough local disk space. A snapshot restore removes later music/cache files; review its deletion count. See [safety.md](safety.md) for recovery details.
+Every applied update backs up replaced files. `backup` additionally takes a full music/artwork/library snapshot and verifies the copied library, including referenced tracks and linked thumbnails. Allow enough local disk space. A snapshot restore removes later music/cache files, so review its deletion count. See [safety and recovery](safety.md) for recovery details.
 
 ## Optional helpers
 
@@ -104,4 +106,4 @@ Point to a non-PATH helper with `PODSPROUT_FFMPEG`, `PODSPROUT_YT_DLP`, `PODSPRO
 
 ## Scripting
 
-`--json` produces structured output for inventory, verification, previews and application results; errors go to stderr with a nonzero exit status. Always check exit status. `--yes` authorizes the reviewed operation without a terminal prompt. Global options may be supplied before or after the subcommand. Run `podsprout --help` and `podsprout add --help` for all flags.
+`--json` produces structured output for inventory, verification, previews and application results. Check the exit status. A verified device update returns success with `status: "applied"` and the backup path even if local bookkeeping fails. Those warnings go to stderr. `--yes` authorizes the reviewed operation without a terminal prompt. Global options may be supplied before or after the subcommand. Run `podsprout --help` and `podsprout add --help` for all flags.

@@ -10,14 +10,14 @@ Add songs, fix tags and artwork, manage playlists, and keep verified backups—f
 
 The searchable documentation covers installation, imports, optional helpers, and recovery. [Podsprout documentation](https://rahul2999.github.io/podsprout/) · [Installation](docs/installation.md) · [Command reference](docs/cli.md)
 
-Download the binary for your computer from [Releases](https://github.com/rahul2999/podsprout/releases), or build from source:
+Build from source to try the current version:
 
 ```sh
 cargo build --locked --release
 ./target/release/podsprout
 ```
 
-Release downloads appear after a maintainer publishes a version tag. To install a locally built binary:
+Check [GitHub Releases](https://github.com/rahul2999/podsprout/releases) for tagged binary archives. To install a locally built binary:
 
 ```sh
 mkdir -p "$HOME/.local/bin"
@@ -53,6 +53,8 @@ podsprout backup
 The YouTube URL above is a placeholder; use a real individual video link. Import only material you are entitled to download and use. Playback quality is limited by the source.
 
 Compatible MP3 and AAC-LC files are copied without re-encoding. Apple Lossless is supported within the conservative device profile. Other supported inputs can be converted to **16-bit, 44.1 kHz stereo Apple Lossless** with optional FFmpeg. This avoids another lossy encode and can use substantially more space; it does not improve the source recording.
+
+YouTube imports prefer AAC-LC. If the downloader selects WebM/Opus, FFmpeg is required to convert it to Apple Lossless.
 
 Artwork is embedded in the song **and** stored in the iPod's four native thumbnail formats. Imports reuse unchanged native artwork instead of rebuilding every image. Local imports work offline. Online cover lookup is opt-in (`--fetch-art` / `artwork --fetch`), and requires an exact normalized artist-and-album match. Existing images are validated structurally, not authenticated as the correct release artwork. Supply an explicit cover when needed.
 

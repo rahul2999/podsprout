@@ -1,6 +1,6 @@
 # Installation
 
-Install Podsprout from a release archive or build the Rust executable from source. The same executable provides the CLI and the guided terminal menu.
+Build Podsprout from source to try the current version. Tagged binary archives appear on GitHub Releases when published. The same executable provides the CLI and the guided terminal menu.
 
 ## Device support
 
@@ -15,14 +15,6 @@ See [device setup](usage.md#device-setup) for mount paths and the FireWire GUID.
 
 ## Install the executable
 
-=== "Release archive"
-
-    Download the archive for your platform from [GitHub Releases](https://github.com/rahul2999/podsprout/releases) when a release is available. Verify the archive against the published SHA-256 checksum, extract it, and run this command from the extracted directory:
-
-    ```sh
-    ./podsprout --version
-    ```
-
 === "Build from source"
 
     Install Rust 1.89 or newer, then clone and build the repository:
@@ -32,6 +24,14 @@ See [device setup](usage.md#device-setup) for mount paths and the FireWire GUID.
     cd podsprout
     cargo build --locked --release
     ./target/release/podsprout --version
+    ```
+
+=== "Release archive"
+
+    Download the archive for your platform from [GitHub Releases](https://github.com/rahul2999/podsprout/releases) when a release is available. Verify the archive against the published SHA-256 checksum, extract it, and run this command from the extracted directory:
+
+    ```sh
+    ./podsprout --version
     ```
 
 To use the examples throughout the guide, put the executable in a directory on your PATH. For a source build, run:

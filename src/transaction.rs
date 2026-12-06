@@ -387,10 +387,18 @@ where
         );
     }
     j.status = "complete".into();
-    journal_save(&backup, &j)?;
     plan.data.status = "applied".into();
     plan.data.backup = Some(backup.clone());
-    plan.save()?;
+    if let Err(error) = journal_save(&backup, &j) {
+        eprintln!(
+            "Warning: iPod update applied, but the backup journal could not be finalized: {error:#}"
+        );
+    }
+    if let Err(error) = plan.save() {
+        eprintln!(
+            "Warning: iPod update applied, but the saved plan could not be marked applied: {error:#}"
+        );
+    }
     drop(lock);
     Ok(backup)
 }
