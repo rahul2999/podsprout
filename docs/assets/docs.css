@@ -1,129 +1,114 @@
+/* System fonts keep the documentation independent of font services. */
 :root {
-    --pod-accent: #16634a;
-    --pod-link: #16634a;
-    --pod-surface: #edf6f1;
-    --pod-code: #142622;
-    --pod-code-text: #e3f3eb;
+  --md-text-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --md-code-font: ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
-[data-bs-theme="dark"] {
-    --pod-accent: #16634a;
-    --pod-link: #9de3c2;
-    --pod-surface: #20312d;
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #173f32;
+  --md-primary-fg-color--dark: #102e25;
+  --md-primary-bg-color: #ffffff;
+  --md-accent-fg-color: #0a6247;
+  --md-accent-fg-color--transparent: #13795a14;
+  --md-accent-bg-color: #ffffff;
+  --md-typeset-a-color: #126047;
+  --md-code-bg-color: #eef5f0;
+  --pod-card-hover: #f3f9f5;
+  --pod-card-border: #d3e2d8;
+  --pod-button-fg: #ffffff;
 }
 
-body::before {
-    background: none;
+[data-md-color-scheme="slate"] {
+  --md-hue: 154deg;
+  --md-default-bg-color: #15211d;
+  --md-default-fg-color: #edf5f0;
+  --md-default-fg-color--light: #bdcec4;
+  --md-primary-fg-color: #102e24;
+  --md-primary-fg-color--dark: #0b221b;
+  --md-primary-bg-color: #edf5f0;
+  --md-accent-fg-color: #a4ebc7;
+  --md-accent-fg-color--transparent: #a4ebc721;
+  --md-accent-bg-color: #11281f;
+  --md-typeset-a-color: #a0e5be;
+  --md-code-bg-color: #1d2f27;
+  --pod-card-hover: #1d3028;
+  --pod-card-border: #3a5347;
+  --pod-button-fg: #11281f;
 }
 
-a:not(.nav-link, .navbar-brand, .btn, .dropdown-item) {
-    color: var(--pod-link);
+.md-header__title {
+  font-weight: 650;
 }
 
-.navbar.bg-dark {
-    background-color: #142622 !important;
+.md-typeset h1 {
+  color: var(--md-default-fg-color);
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 500;
+  letter-spacing: -.035em;
+  line-height: 1.12;
 }
 
-.navbar-brand {
-    font-weight: 700;
-    letter-spacing: -.02em;
+.md-typeset h2 {
+  font-weight: 650;
+  letter-spacing: -.025em;
 }
 
-main {
-    min-width: 0;
+.md-typeset .intro {
+  max-width: 56ch;
+  color: var(--md-default-fg-color--light);
+  font-size: 1rem;
+  line-height: 1.65;
 }
 
-main > h1 {
-    font-weight: 700;
-    letter-spacing: -.035em;
+.md-typeset .md-button {
+  margin: 0 .35rem .35rem 0;
+  padding: .55em 1.25em;
+  border-radius: .25rem;
+  font-size: .78rem;
 }
 
-main h2 {
-    margin-top: 1.8rem;
-    font-weight: 650;
+.md-typeset .md-button:not(.md-button--primary, :hover, :focus-visible) {
+  color: var(--md-typeset-a-color);
 }
 
-main pre {
-    border-radius: .6rem;
-    padding: .85rem 1rem;
+.md-typeset .md-button:is(:hover, :focus-visible) {
+  color: var(--pod-button-fg);
+  background-color: var(--md-accent-fg-color);
+  border-color: var(--md-accent-fg-color);
 }
 
-main pre code {
-    font-size: .875rem;
-    line-height: 1.65;
+.md-typeset .md-button--primary:not(:hover, :focus-visible) {
+  color: var(--pod-button-fg);
+  background-color: var(--md-typeset-a-color);
+  border-color: var(--md-typeset-a-color);
 }
 
-.doc-hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    gap: clamp(1.5rem, 5vw, 4rem);
-    align-items: center;
-    padding: clamp(1.5rem, 5vw, 4rem);
-    margin: 1rem 0 2rem;
-    border-radius: 1.25rem;
-    background: var(--pod-surface);
+.md-typeset .grid.cards > ul > li {
+  border-color: var(--pod-card-border);
+  border-radius: .35rem;
+  padding: 1rem;
 }
 
-.doc-hero h1 {
-    margin: 0 0 .85rem;
-    font-size: clamp(2.15rem, 5vw, 3.6rem);
-    line-height: 1.05;
-    font-weight: 750;
-    letter-spacing: -.055em;
+.md-typeset .grid.cards > ul > li:is(:hover, :focus-within) {
+  background-color: var(--pod-card-hover);
+  border-color: var(--md-typeset-a-color);
+  box-shadow: none;
 }
 
-.doc-hero p {
-    max-width: 40ch;
-    font-size: 1.08rem;
+.md-typeset .grid.cards .twemoji {
+  color: var(--md-typeset-a-color);
 }
 
-.doc-hero pre,
-.doc-hero pre code {
-    background: var(--pod-code);
-    color: var(--pod-code-text);
-    border: 0;
+.md-typeset .grid.cards p:last-child {
+  margin-bottom: 0;
 }
 
-.doc-hero pre {
-    margin-bottom: 0;
+.md-typeset pre > code {
+  border-radius: .25rem;
 }
 
-.doc-hero .btn {
-    --bs-btn-bg: var(--pod-accent);
-    --bs-btn-border-color: var(--pod-accent);
-    --bs-btn-hover-bg: #114d39;
-    --bs-btn-hover-border-color: #114d39;
-    --bs-btn-active-bg: #103e31;
-    --bs-btn-active-border-color: #103e31;
-    color: #fff;
-    margin-top: .4rem;
-}
-
-.doc-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1rem;
-    margin-bottom: 1.8rem;
-}
-
-.doc-grid > div {
-    border: 1px solid var(--bs-border-color);
-    border-radius: .75rem;
-    padding: 1.15rem;
-}
-
-.doc-grid h2 {
-    margin: 0 0 .5rem;
-    font-size: 1.15rem;
-}
-
-.doc-grid p:last-child {
-    margin-bottom: 0;
-}
-
-@media (max-width: 767px) {
-    .doc-hero,
-    .doc-grid {
-        grid-template-columns: minmax(0, 1fr);
-    }
+.md-typeset :is(a, button):focus-visible,
+.md-header :is(a, button, label):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
 }

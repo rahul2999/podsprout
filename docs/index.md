@@ -1,14 +1,12 @@
-<div class="doc-hero" markdown="1">
-<div markdown="1">
-
 # Podsprout
 
 Manage music on a third-generation iPod nano. Import songs, edit tags and artwork, and preview changes before applying them.
+{ .intro }
 
-[Get started](quickstart.md){: .btn .btn-primary }
+[Install Podsprout](installation.md){ .md-button .md-button--primary }
+[Import your first song](quickstart.md){ .md-button }
 
-</div>
-<div markdown="1">
+## Preview an import
 
 ```sh
 podsprout doctor
@@ -16,31 +14,34 @@ podsprout init
 podsprout add "song.m4a" --dry-run
 ```
 
+The preview lists the proposed changes and saves a plan. Applying the plan checks the library and backs up the files it replaces.
+
+## Work with your library
+
+<div class="grid cards" markdown>
+
+-   :material-music-note-plus: **Manage your music**
+
+    Add files, edit tags and cover art, and arrange songs into playlists.
+
+    [Read the usage guide](usage.md)
+
+-   :material-backup-restore: **Back up and recover**
+
+    Check the device library, make a full snapshot, or restore from a backup.
+
+    [Read the recovery guide](safety.md)
+
+-   :material-console: **Find a command**
+
+    Look up the options for imports, verification, and device selection.
+
+    [Open the command reference](cli.md)
+
+-   :material-memory: **Check device support**
+
+    Confirm your iPod model and library format before setting up the tool.
+
+    [Check compatibility](installation.md#device-support)
+
 </div>
-</div>
-
-<div class="doc-grid" markdown="1">
-<div markdown="1">
-
-## [Usage](usage.md)
-
-Import files, organize playlists, and look up command options.
-
-</div>
-<div markdown="1">
-
-## [Safety and recovery](safety.md)
-
-See how previews, backups, and restores protect your library.
-
-</div>
-<div markdown="1">
-
-## [Design](design.md)
-
-Explore the Rust implementation and supported device format.
-
-</div>
-</div>
-
-Podsprout is pre-1.0. It supports the iPod nano 3rd generation with hash58 and iTunesDB version `0x75`. The new Rust writer’s physical-device playback validation is pending. See the [hardware release gate](safety.md#hardware-release-gate).

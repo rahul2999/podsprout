@@ -1,45 +1,92 @@
 site_name: Podsprout
-site_description: Installation, command guides, and device recovery for Podsprout.
+site_description: Guides and command reference for managing music on an iPod nano with Podsprout.
 site_url: https://rahul2999.github.io/podsprout/
 repo_url: https://github.com/rahul2999/podsprout
-repo_name: GitHub
+repo_name: rahul2999/podsprout
 edit_uri: edit/main/docs/
+copyright: Podsprout · MIT License
 site_dir: site
+strict: true
 
 theme:
-  name: mkdocs
-  custom_dir: docs-theme
-  nav_style: dark
-  color_mode: auto
-  user_color_mode_toggle: true
-  highlightjs: false
+  name: material
+  language: en
+  font: false
+  favicon: assets/podsprout.svg
+  icon:
+    logo: material/sprout-outline
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.sections
+    - navigation.footer
+    - navigation.top
+    - toc.follow
+    - search.highlight
+    - search.suggest
+    - content.action.edit
+    - content.code.copy
+    - content.tabs.link
 
 nav:
-  - Home: index.md
-  - Quickstart: quickstart.md
-  - Usage: usage.md
-  - Safety and recovery: safety.md
+  - Overview: index.md
+  - Getting started:
+      - Installation: installation.md
+      - First import: quickstart.md
+  - Guides:
+      - Usage: usage.md
+      - Safety and recovery: safety.md
+  - Reference:
+      - Command line: cli.md
+      - Performance: performance.md
   - Project:
       - Design: design.md
       - Rust decision: adr/0001-native-rust-cli.md
-      - Performance: performance.md
       - Releasing: releasing.md
+      - Contributing: https://github.com/rahul2999/podsprout/blob/main/CONTRIBUTING.md
+      - Changelog: https://github.com/rahul2999/podsprout/blob/main/CHANGELOG.md
 
 plugins:
   - search
 
 markdown_extensions:
-  - md_in_html
   - attr_list
+  - md_in_html
+  - admonition
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
   - toc:
       permalink: true
 
 extra_css:
   - assets/docs.css
 
+extra:
+  generator: false
+
 validation:
   nav:
     omitted_files: warn
   links:
+    not_found: warn
     anchors: warn
     unrecognized_links: warn
