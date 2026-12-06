@@ -13,4 +13,20 @@ Do not test writes on a contributor's physical iPod without their explicit autho
 
 Bug reports should include tool version, OS, generic device model, command, expected result and redacted error output. Do not include a GUID, full user path, library inventory, credentials, downloads or backups.
 
+## Documentation site
+
+The site builds directly from the Markdown in `docs/`. Update `mkdocs.yml` when you add a page or change the navigation. Use relative links to the Markdown files for links between guides.
+
+With Python 3.12, run these commands from the repository root:
+
+```sh
+python3 -m venv .venv-docs
+.venv-docs/bin/python -m pip install -r requirements-docs.txt
+.venv-docs/bin/python -m mkdocs serve
+```
+
+Open the preview URL printed by MkDocs. Before opening a PR, run `.venv-docs/bin/python -m mkdocs build --strict`. The build validates the navigation, Markdown links, and heading anchors. GitHub Actions runs the same check and deploys successful builds from `main` to GitHub Pages.
+
+Keep documentation examples synthetic and put public site assets in `docs/assets/`.
+
 Original code is MIT licensed. Retain BSD-3-Clause attribution for the adapted hash58 algorithm and the licenses of dependencies. Synthetic fixture provenance is in `tests/fixtures/README.md`.

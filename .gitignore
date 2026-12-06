@@ -1,5 +1,7 @@
 /target/
 /dist/
+/site/
+/.venv-docs/
 .podsprout/
 *.m4a
 *.mp3

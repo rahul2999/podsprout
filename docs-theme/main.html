@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block next_prev %}{% endblock %}
+
+{% block content %}
+  {% if page.is_homepage %}
+    <main class="col-12" id="main-content">{% include "content.html" %}</main>
+  {% else %}
+    <div class="col-md-3">{% include "toc.html" %}</div>
+    <main class="col-md-9" id="main-content">{% include "content.html" %}</main>
+  {% endif %}
+{% endblock %}
