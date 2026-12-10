@@ -613,7 +613,9 @@ pub fn add(
             continue;
         }
         let category = entry.category.as_deref().map(category_name).transpose()?;
-        let (audio, converted) = media::prepare(&source, &folder.join("prepared"))?;
+        let (audio, converted, channel_check) =
+            media::prepare_import(&source, &folder.join("prepared"))
+                .with_context(|| format!("Could not prepare audio for {}", meta.title))?;
         let mut cover = if let Some(image) = &entry.cover {
             Some(media::image_input(image, &folder)?)
         } else if media::is_webm(&source) {
@@ -676,6 +678,7 @@ pub fn add(
             } else {
                 "Encoded audio preserved"
             },
+            "channel_check": channel_check,
             "artwork": cover.is_some(),
             "playlist": playlists.first(),
             "playlists": playlists,

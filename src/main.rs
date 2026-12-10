@@ -235,6 +235,10 @@ fn preview(ctx: &mut Context, plan: &mut Plan, action: &Action, json_output: boo
                     meta["album"].as_str().unwrap_or("")
                 );
                 println!("    {}", detail["audio"].as_str().unwrap_or(""));
+                if let Some(check) = detail.get("channel_check") {
+                    let check: media::ChannelCheck = serde_json::from_value(check.clone())?;
+                    println!("    {check}");
+                }
                 if let Some(playlists) = detail["playlists"].as_array() {
                     let names: Vec<_> = playlists.iter().filter_map(Value::as_str).collect();
                     if !names.is_empty() {
