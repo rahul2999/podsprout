@@ -31,6 +31,8 @@ podsprout add --manifest examples/songs.json --yes
 
 A preview is always shown. Interactive use asks `[y/N]`; noninteractive use previews without applying unless `--yes` was supplied. `--dry-run` never writes to the iPod. To apply a saved plan, use the same state/device selection and `podsprout apply /path/to/plan --yes`.
 
+The preview lists each song's destination playlists. JSON output includes them in `details[].playlists`. The `playlist` field gives the first destination when there is one. All imported songs also appear in the main library.
+
 Manifest relative paths resolve beside the manifest. Metadata overrides apply to a single source; for batches use per-song fields in JSON. Fields are `title`, `artist`, `album`, `albumartist`, `genre`, `composer`, `year`, `track`, `trackcount`, `disc` and `disccount`. Numbers must be 0–9999. Optional `cover`, `category` and `allow_duplicate` are per-song options. Unknown field names are rejected.
 
 Imports skip a repeat stored source URL or matching normalized title/artist. This can also match alternate recordings; `allow_duplicate: true` explicitly permits title/artist duplicates in a batch. It does not bypass repeat video IDs. No search automatically chooses a YouTube recording for a missing title.
