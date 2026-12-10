@@ -11,3 +11,5 @@ ffmpeg -f lavfi -i 'sine=frequency=440:duration=0.25' -ar 44100 -ac 2 -c:a flac 
 ```
 
 Every iTunesDB and backup fixture is generated in a temporary directory with a fictional GUID. No user libraries or device identifiers are bundled.
+
+The audio quality tests generate a timed stereo signal with FFmpeg for dropouts, silent gaps, and near-full-scale samples. They corrupt a temporary copy of the synthetic AAC payload to exercise decode failure.

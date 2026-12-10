@@ -1,5 +1,9 @@
 //! Native tags and image parsing; optional external helpers for conversion/downloads.
-use crate::db::{Metadata, normal};
+pub use crate::audio_check::{AudioChecks, ChannelCheck};
+use crate::{
+    audio_check,
+    db::{Metadata, normal},
+};
 use anyhow::{Context, Result, ensure};
 use lofty::{
     config::{ParseOptions, WriteOptions},
@@ -11,7 +15,6 @@ use lofty::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    fmt,
     fs::{self, File},
     io::Cursor,
     path::{Path, PathBuf},
@@ -336,137 +339,33 @@ pub fn decode(path: &Path) -> Result<()> {
     Ok(())
 }
 
-const IMBALANCE_DB: f64 = 6.0;
-
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(tag = "status", rename_all = "snake_case")]
-pub enum ChannelCheck {
-    Unavailable,
-    Mono,
-    Silent,
-    SilentLeft,
-    SilentRight,
-    Stereo {
-        left_rms_dbfs: f64,
-        right_rms_dbfs: f64,
-        difference_db: f64,
-        imbalanced: bool,
-    },
-}
-
-impl fmt::Display for ChannelCheck {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Unavailable => {
-                f.write_str("Channel check skipped. Install FFmpeg to measure channel levels.")
-            }
-            Self::Mono => f.write_str("Mono audio"),
-            Self::Silent => f.write_str("Warning: the audio is silent"),
-            Self::SilentLeft => f.write_str("Warning: the left channel is silent"),
-            Self::SilentRight => f.write_str("Warning: the right channel is silent"),
-            Self::Stereo {
-                left_rms_dbfs,
-                right_rms_dbfs,
-                difference_db,
-                imbalanced,
-            } => {
-                if *imbalanced {
-                    let quieter = if left_rms_dbfs < right_rms_dbfs {
-                        "left"
-                    } else {
-                        "right"
-                    };
-                    write!(
-                        f,
-                        "Warning: the {quieter} channel averages {difference_db:.1} dB quieter"
-                    )
-                } else {
-                    write!(
-                        f,
-                        "Stereo channels checked ({difference_db:.1} dB average difference)"
-                    )
-                }
-            }
-        }
-    }
-}
-
-fn check_channels(ffmpeg: &Path, path: &Path, channels: u32) -> Result<ChannelCheck> {
-    // The filter logs one full-track RMS value for each decoded channel.
-    let output = run(Command::new(ffmpeg)
-        .args([
-            "-nostdin",
-            "-hide_banner",
-            "-nostats",
-            "-v",
-            "info",
-            "-xerror",
-            "-i",
-        ])
-        .arg(path)
-        .args([
-            "-map",
-            "0:a:0",
-            "-af",
-            "astats=measure_perchannel=RMS_level:measure_overall=none",
-            "-f",
-            "null",
-            "-",
-        ]))?;
-    let levels = String::from_utf8_lossy(&output.stderr)
-        .lines()
-        .filter_map(|line| {
-            line.strip_prefix("[Parsed_astats_")?
-                .split_once("] RMS level dB: ")
-                .map(|(_, value)| value.trim().parse::<f64>())
-        })
-        .collect::<std::result::Result<Vec<_>, _>>()
-        .context("Invalid FFmpeg channel measurement")?;
-    ensure!(
-        levels.len() == channels as usize
-            && levels
-                .iter()
-                .all(|level| level.is_finite() || *level == f64::NEG_INFINITY),
-        "FFmpeg did not measure every audio channel"
-    );
-    match levels.as_slice() {
-        [f64::NEG_INFINITY] | [f64::NEG_INFINITY, f64::NEG_INFINITY] => Ok(ChannelCheck::Silent),
-        [_] => Ok(ChannelCheck::Mono),
-        [f64::NEG_INFINITY, _] => Ok(ChannelCheck::SilentLeft),
-        [_, f64::NEG_INFINITY] => Ok(ChannelCheck::SilentRight),
-        &[left, right] => {
-            let difference_db = (left - right).abs();
-            Ok(ChannelCheck::Stereo {
-                left_rms_dbfs: left,
-                right_rms_dbfs: right,
-                difference_db,
-                imbalanced: difference_db >= IMBALANCE_DB,
-            })
-        }
-        _ => anyhow::bail!("Unsupported channel count"),
-    }
-}
-
 pub(crate) fn is_webm(path: &Path) -> bool {
     path.extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("webm"))
 }
+
+pub(crate) struct PreparedAudio {
+    pub path: PathBuf,
+    pub converted: bool,
+    pub channel_check: ChannelCheck,
+    pub checks: Option<AudioChecks>,
+}
+
 pub fn prepare(source: &Path, folder: &Path) -> Result<(PathBuf, bool)> {
-    let (path, converted, _) = prepare_import(source, folder)?;
-    Ok((path, converted))
+    let audio = prepare_import(source, folder, None)?;
+    Ok((audio.path, audio.converted))
 }
 pub(crate) fn prepare_import(
     source: &Path,
     folder: &Path,
-) -> Result<(PathBuf, bool, ChannelCheck)> {
+    video_duration_ms: Option<u64>,
+) -> Result<PreparedAudio> {
     fs::create_dir_all(folder)?;
     // The downloader can select WebM when AAC is unavailable. Lofty cannot parse it.
     let webm = is_webm(source);
-    let native = (!webm)
-        .then(|| info(source))
-        .transpose()?
-        .filter(compatible);
-    let dest = folder.join(if native.as_ref().is_some_and(|p| p.format == "mp3") {
+    let source_info = (!webm).then(|| info(source)).transpose()?;
+    let native = source_info.as_ref().filter(|info| compatible(info));
+    let dest = folder.join(if native.is_some_and(|p| p.format == "mp3") {
         "audio.mp3"
     } else {
         "audio.m4a"
@@ -484,7 +383,15 @@ pub(crate) fn prepare_import(
             "This format needs conversion. Install FFmpeg; podsprout doctor shows optional helpers.",
         )?;
         let mut command = Command::new(ff);
-        command.args(["-nostdin", "-v", "error", "-xerror", "-y"]);
+        command.args([
+            "-nostdin",
+            "-v",
+            "error",
+            "-xerror",
+            "-err_detect",
+            "explode",
+            "-y",
+        ]);
         if webm {
             command.args(["-f", "matroska"]);
         }
@@ -512,11 +419,24 @@ pub(crate) fn prepare_import(
         compatible(&prepared),
         "Prepared file is not nano-compatible"
     );
-    let channels = match ffmpeg {
-        Some(ffmpeg) => check_channels(&ffmpeg, &dest, prepared.channels)?,
-        None => ChannelCheck::Unavailable,
+    use audio_check::DurationReference;
+    let durations = [
+        video_duration_ms.map(|ms| (ms, DurationReference::VideoMetadata)),
+        source_info.map(|info| (u64::from(info.length_ms), DurationReference::AudioMetadata)),
+    ];
+    let (channel_check, checks) = match ffmpeg {
+        Some(ffmpeg) => {
+            let (channels, checks) = audio_check::check(&ffmpeg, &dest, &prepared, durations)?;
+            (channels, Some(checks))
+        }
+        None => (ChannelCheck::Unavailable, None),
     };
-    Ok((dest, converted, channels))
+    Ok(PreparedAudio {
+        path: dest,
+        converted,
+        channel_check,
+        checks,
+    })
 }
 fn download(url: &str, path: &Path, max: u64) -> Result<()> {
     ensure!(
@@ -581,6 +501,7 @@ pub struct Youtube {
     pub metadata: Metadata,
     pub thumbnail: Option<String>,
     pub url: String,
+    pub duration_ms: Option<u64>,
 }
 pub fn youtube(input: &str, folder: &Path) -> Result<Youtube> {
     fs::create_dir_all(folder)?;
@@ -675,15 +596,20 @@ pub fn youtube(input: &str, folder: &Path) -> Result<Youtube> {
         ..Default::default()
     };
     let thumbnail = info["thumbnail"].as_str().map(str::to_string);
+    let duration_ms = info["duration"]
+        .as_f64()
+        .filter(|seconds| *seconds > 0.0 && *seconds <= f64::from(u32::MAX) / 1000.0)
+        .map(|seconds| (seconds * 1000.0).round() as u64);
     crate::transaction::atomic_json(
         &info_path,
-        &serde_json::json!({"url":url,"metadata":metadata,"thumbnail":thumbnail}),
+        &serde_json::json!({"url":url,"metadata":metadata,"thumbnail":thumbnail,"duration_ms":duration_ms}),
     )?;
     Ok(Youtube {
         audio,
         metadata,
         thumbnail,
         url,
+        duration_ms,
     })
 }
 fn encode(s: &str) -> String {
