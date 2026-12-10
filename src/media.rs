@@ -11,6 +11,7 @@ use lofty::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
+    fmt,
     fs::{self, File},
     io::Cursor,
     path::{Path, PathBuf},
@@ -334,11 +335,130 @@ pub fn decode(path: &Path) -> Result<()> {
         .args(["-map", "0:a:0", "-f", "null", "-"]))?;
     Ok(())
 }
+
+const IMBALANCE_DB: f64 = 6.0;
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum ChannelCheck {
+    Unavailable,
+    Mono,
+    Silent,
+    SilentLeft,
+    SilentRight,
+    Stereo {
+        left_rms_dbfs: f64,
+        right_rms_dbfs: f64,
+        difference_db: f64,
+        imbalanced: bool,
+    },
+}
+
+impl fmt::Display for ChannelCheck {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unavailable => {
+                f.write_str("Channel check skipped. Install FFmpeg to measure channel levels.")
+            }
+            Self::Mono => f.write_str("Mono audio"),
+            Self::Silent => f.write_str("Warning: the audio is silent"),
+            Self::SilentLeft => f.write_str("Warning: the left channel is silent"),
+            Self::SilentRight => f.write_str("Warning: the right channel is silent"),
+            Self::Stereo {
+                left_rms_dbfs,
+                right_rms_dbfs,
+                difference_db,
+                imbalanced,
+            } => {
+                if *imbalanced {
+                    let quieter = if left_rms_dbfs < right_rms_dbfs {
+                        "left"
+                    } else {
+                        "right"
+                    };
+                    write!(
+                        f,
+                        "Warning: the {quieter} channel averages {difference_db:.1} dB quieter"
+                    )
+                } else {
+                    write!(
+                        f,
+                        "Stereo channels checked ({difference_db:.1} dB average difference)"
+                    )
+                }
+            }
+        }
+    }
+}
+
+fn check_channels(ffmpeg: &Path, path: &Path, channels: u32) -> Result<ChannelCheck> {
+    // The filter logs one full-track RMS value for each decoded channel.
+    let output = run(Command::new(ffmpeg)
+        .args([
+            "-nostdin",
+            "-hide_banner",
+            "-nostats",
+            "-v",
+            "info",
+            "-xerror",
+            "-i",
+        ])
+        .arg(path)
+        .args([
+            "-map",
+            "0:a:0",
+            "-af",
+            "astats=measure_perchannel=RMS_level:measure_overall=none",
+            "-f",
+            "null",
+            "-",
+        ]))?;
+    let levels = String::from_utf8_lossy(&output.stderr)
+        .lines()
+        .filter_map(|line| {
+            line.strip_prefix("[Parsed_astats_")?
+                .split_once("] RMS level dB: ")
+                .map(|(_, value)| value.trim().parse::<f64>())
+        })
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .context("Invalid FFmpeg channel measurement")?;
+    ensure!(
+        levels.len() == channels as usize
+            && levels
+                .iter()
+                .all(|level| level.is_finite() || *level == f64::NEG_INFINITY),
+        "FFmpeg did not measure every audio channel"
+    );
+    match levels.as_slice() {
+        [f64::NEG_INFINITY] | [f64::NEG_INFINITY, f64::NEG_INFINITY] => Ok(ChannelCheck::Silent),
+        [_] => Ok(ChannelCheck::Mono),
+        [f64::NEG_INFINITY, _] => Ok(ChannelCheck::SilentLeft),
+        [_, f64::NEG_INFINITY] => Ok(ChannelCheck::SilentRight),
+        &[left, right] => {
+            let difference_db = (left - right).abs();
+            Ok(ChannelCheck::Stereo {
+                left_rms_dbfs: left,
+                right_rms_dbfs: right,
+                difference_db,
+                imbalanced: difference_db >= IMBALANCE_DB,
+            })
+        }
+        _ => anyhow::bail!("Unsupported channel count"),
+    }
+}
+
 pub(crate) fn is_webm(path: &Path) -> bool {
     path.extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("webm"))
 }
 pub fn prepare(source: &Path, folder: &Path) -> Result<(PathBuf, bool)> {
+    let (path, converted, _) = prepare_import(source, folder)?;
+    Ok((path, converted))
+}
+pub(crate) fn prepare_import(
+    source: &Path,
+    folder: &Path,
+) -> Result<(PathBuf, bool, ChannelCheck)> {
     fs::create_dir_all(folder)?;
     // The downloader can select WebM when AAC is unavailable. Lofty cannot parse it.
     let webm = is_webm(source);
@@ -352,6 +472,7 @@ pub fn prepare(source: &Path, folder: &Path) -> Result<(PathBuf, bool)> {
         "audio.m4a"
     });
     let converted = native.is_none();
+    let ffmpeg = helper("ffmpeg");
     if !converted {
         fs::copy(source, &dest)?;
         ensure!(
@@ -359,7 +480,7 @@ pub fn prepare(source: &Path, folder: &Path) -> Result<(PathBuf, bool)> {
             "Audio copy changed"
         );
     } else {
-        let ff = helper("ffmpeg").context(
+        let ff = ffmpeg.as_deref().context(
             "This format needs conversion. Install FFmpeg; podsprout doctor shows optional helpers.",
         )?;
         let mut command = Command::new(ff);
@@ -385,16 +506,17 @@ pub fn prepare(source: &Path, folder: &Path) -> Result<(PathBuf, bool)> {
                 "+faststart",
             ])
             .arg(&dest))?;
-        decode(&dest)?;
     }
+    let prepared = info(&dest)?;
     ensure!(
-        compatible(&info(&dest)?),
+        compatible(&prepared),
         "Prepared file is not nano-compatible"
     );
-    if helper("ffmpeg").is_some() && !converted {
-        decode(&dest)?;
-    }
-    Ok((dest, converted))
+    let channels = match ffmpeg {
+        Some(ffmpeg) => check_channels(&ffmpeg, &dest, prepared.channels)?,
+        None => ChannelCheck::Unavailable,
+    };
+    Ok((dest, converted, channels))
 }
 fn download(url: &str, path: &Path, max: u64) -> Result<()> {
     ensure!(

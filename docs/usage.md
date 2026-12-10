@@ -41,6 +41,12 @@ Individual YouTube watch, youtu.be, shorts and live URLs are accepted. Radio/pla
 
 YouTube imports prefer AAC-LC and preserve compatible streams. When yt-dlp selects WebM/Opus instead, Podsprout uses FFmpeg to create a 16-bit, 44.1 kHz stereo Apple Lossless file. Install FFmpeg if this fallback is needed.
 
+### Audio channel check
+
+With FFmpeg installed, Podsprout decodes each prepared track before building the import plan, for both local and YouTube sources. The preview shows the average left–right difference and warns if a stereo channel is silent or at least 6 dB quieter. It identifies mono separately and reports fully silent tracks. JSON output includes the result in `details[].channel_check`, with per-channel levels in dBFS for measured stereo tracks with signal on both sides.
+
+These warnings flag recordings to listen to before applying. Imports preserve the recording's channel balance. The check compares levels across the whole track. It cannot judge artistic intent or check headphones. If FFmpeg is unavailable, compatible imports still work and the preview reports that the channel check was skipped.
+
 ## Edits and artwork
 
 ```sh
@@ -99,7 +105,7 @@ Every applied update backs up replaced files. `backup` additionally takes a full
 
 `podsprout doctor` lists helpers. Compatible local imports, native tags, artwork and backups require none. Install helpers separately from their official projects or a trusted package manager; Podsprout does not install them automatically.
 
-- [FFmpeg](https://ffmpeg.org/download.html): format conversion and `verify --decode`.
+- [FFmpeg](https://ffmpeg.org/download.html): format conversion, import channel checks, and `verify --decode`.
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation): individual YouTube downloads. Its standalone releases can avoid a separate Python install. Follow its current JavaScript/runtime requirements; yt-dlp/EJS and a supported runtime are independent of the Podsprout core.
 - curl: HTTPS artwork requests. Native system certificate validation is retained.
 - macOS Swift/Command Line Tools: Apple Vision OCR; otherwise optional Tesseract.

@@ -409,6 +409,76 @@ fn conversion_uses_optional_ffmpeg_when_available() {
     media::decode(&audio).unwrap();
 }
 
+#[test]
+fn import_checks_prepared_audio_channels_before_device_writes() {
+    let Some(ffmpeg) = media::helper("ffmpeg") else {
+        eprintln!("FFmpeg not installed; channel check integration test skipped");
+        return;
+    };
+    let d = Device::new();
+    let original = transaction::hash(&d.root.join(DB)).unwrap();
+    for (name, filter, expected_status) in [
+        ("balanced", "pan=stereo|c0=c0|c1=c0", "stereo"),
+        ("quiet right", "pan=stereo|c0=c0|c1=0.45*c0", "stereo"),
+        ("quiet left", "pan=stereo|c0=0.45*c0|c1=c0", "stereo"),
+        ("silent right", "pan=stereo|c0=c0|c1=0*c0", "silent_right"),
+        ("silent left", "pan=stereo|c0=0*c0|c1=c0", "silent_left"),
+        ("mono", "pan=mono|c0=c0", "mono"),
+        ("silent", "volume=0", "silent"),
+    ] {
+        let input = d.temp.path().join(format!("{name}.m4a"));
+        let encoded = Command::new(&ffmpeg)
+            .args(["-nostdin", "-v", "error", "-i"])
+            .arg(fixture("tone.flac"))
+            .args(["-af", filter, "-c:a", "alac"])
+            .arg(&input)
+            .output()
+            .unwrap();
+        assert!(
+            encoded.status.success(),
+            "{}",
+            String::from_utf8_lossy(&encoded.stderr)
+        );
+
+        let mut entry = d.input(name, "Examples");
+        entry.source = input.to_string_lossy().into();
+        let plan = service::add(&d.ctx, &[entry], None, false, false).unwrap();
+        let check = &plan.data.details[0]["channel_check"];
+        assert_eq!(check["status"], expected_status, "{name}: {check}");
+        if expected_status == "stereo" {
+            let difference = check["difference_db"].as_f64().unwrap();
+            let imbalanced = name != "balanced";
+            assert_eq!(check["imbalanced"], imbalanced);
+            if imbalanced {
+                assert!((6.8..7.1).contains(&difference), "{check}");
+                let out = Command::new(env!("CARGO_BIN_EXE_podsprout"))
+                    .arg("--state")
+                    .arg(&d.ctx.state)
+                    .arg("--device")
+                    .arg(&d.root)
+                    .args(["--guid", GUID, "apply"])
+                    .arg(&plan.folder)
+                    .arg("--dry-run")
+                    .output()
+                    .unwrap();
+                assert!(
+                    out.status.success(),
+                    "{}",
+                    String::from_utf8_lossy(&out.stderr)
+                );
+                let preview = String::from_utf8_lossy(&out.stdout);
+                assert!(preview.contains(&format!(
+                    "Warning: the {} channel averages",
+                    name.trim_start_matches("quiet ")
+                )));
+            } else {
+                assert!(difference < 0.01, "{check}");
+            }
+        }
+        assert_eq!(transaction::hash(&d.root.join(DB)).unwrap(), original);
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn youtube_webm_fallback_imports_as_alac_with_source_metadata() {
@@ -474,6 +544,9 @@ printf '%s\n' "$base.webm"
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
+    let applied: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(applied["details"][0]["channel_check"]["status"], "stereo");
+    assert_eq!(applied["details"][0]["channel_check"]["imbalanced"], false);
     d.ctx.reload().unwrap();
     let track = &d.ctx.lib().unwrap().tracks[0];
     assert_eq!(track.meta.title, "WebM example");
@@ -624,6 +697,10 @@ fn cli_dry_run_apply_json_and_relative_export_work_end_to_end() {
     );
     let preview: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(preview["status"], "preview");
+    assert_eq!(
+        preview["details"][0]["channel_check"]["status"],
+        "unavailable"
+    );
     assert_eq!(preview["details"][0]["playlist"], "Example Mix");
     assert_eq!(
         preview["details"][0]["playlists"],

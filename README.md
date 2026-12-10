@@ -56,6 +56,8 @@ Compatible MP3 and AAC-LC files are copied without re-encoding. Apple Lossless i
 
 YouTube imports prefer AAC-LC. If the downloader selects WebM/Opus, FFmpeg is required to convert it to Apple Lossless.
 
+With FFmpeg installed, the import preview checks both stereo channels and warns when either side is silent or averages at least 6 dB quieter. It preserves the source balance. [Audio checks](docs/usage.md#audio-channel-check)
+
 Artwork is embedded in the song **and** stored in the iPod's four native thumbnail formats. Imports reuse unchanged native artwork instead of rebuilding every image. Local imports work offline. Online cover lookup is opt-in (`--fetch-art` / `artwork --fetch`), and requires an exact normalized artist-and-album match. Existing images are validated structurally, not authenticated as the correct release artwork. Supply an explicit cover when needed.
 
 Choose playlist names directly and set custom category names in a batch manifest. Missing artwork is reported without inventing a cover; `--require-art` requires every song to have one. [Full usage and examples →](docs/usage.md)
@@ -65,7 +67,7 @@ Choose playlist names directly and set custom category names in a batch manifest
 | Capability | Additional software |
 |---|---|
 | Read the library, import compatible MP3/AAC, edit tags/artwork, playlists, backups | None |
-| Convert formats or fully decode audio for verification | FFmpeg |
+| Convert formats, check import channel levels, or fully decode audio for verification | FFmpeg |
 | YouTube imports | yt-dlp and a supported JavaScript runtime; FFmpeg if conversion is needed |
 | Fetch remote artwork | curl |
 | Screenshot text extraction | macOS Swift/Command Line Tools or Tesseract |

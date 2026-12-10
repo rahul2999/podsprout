@@ -35,7 +35,7 @@ The core has no HTTP/TLS or asynchronous runtime. Native metadata/image librarie
 
 1. Select a mounted device and validate its GUID/signature and layout.
 2. Read sources and overrides; skip matching source URLs or title/artist pairs.
-3. Prepare a compatible local audio copy; preserve encoded audio when possible.
+3. Prepare a compatible local audio copy and preserve encoded audio when possible. If FFmpeg is available, decode the prepared track and measure each channel for the import preview.
 4. Update tags with a compressed-payload hash guard.
 5. Build new track/album/playlist records and native artwork; preserve unrelated records.
 6. Persist a completed plan and present its details.
