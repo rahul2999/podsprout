@@ -445,6 +445,12 @@ fn import_checks_prepared_audio_channels_before_device_writes() {
         let plan = service::add(&d.ctx, &[entry], None, false, false).unwrap();
         let check = &plan.data.details[0]["channel_check"];
         assert_eq!(check["status"], expected_status, "{name}: {check}");
+        if name == "balanced" {
+            assert_eq!(
+                plan.data.details[0]["audio_checks"]["findings"],
+                serde_json::json!([])
+            );
+        }
         if expected_status == "stereo" {
             let difference = check["difference_db"].as_f64().unwrap();
             let imbalanced = name != "balanced";
@@ -479,6 +485,114 @@ fn import_checks_prepared_audio_channels_before_device_writes() {
     }
 }
 
+#[test]
+fn import_reports_timed_audio_findings_without_changing_the_audio() {
+    let Some(ffmpeg) = media::helper("ffmpeg") else {
+        eprintln!("FFmpeg not installed; timed audio integration test skipped");
+        return;
+    };
+    let d = Device::new();
+    let audio = d.temp.path().join("timed.m4a");
+    // Audible segments are 2–4 s and 6–8 s. Each side drops out once.
+    let audible = "gte(t,2)*(lt(t,4)+gte(t,6)*lt(t,8))";
+    let left =
+        format!("if(between(t,7,7.1),0.99999,0.2*sin(2*PI*440*t))*{audible}*not(gte(t,6)*lt(t,7))");
+    let right = format!("0.2*sin(2*PI*440*t)*{audible}*not(gte(t,2.5)*lt(t,3.5))");
+    let output = Command::new(ffmpeg)
+        .args(["-nostdin", "-v", "error", "-f", "lavfi", "-i"])
+        .arg(format!("aevalsrc=exprs='{left}|{right}':s=44100:d=10"))
+        .args(["-c:a", "alac", "-sample_fmt", "s16p"])
+        .arg(&audio)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let mut entry = d.input("Timestamp fixture", "Examples");
+    entry.source = audio.to_string_lossy().into();
+    let plan = service::add(&d.ctx, &[entry], None, false, false).unwrap();
+    let checks = &plan.data.details[0]["audio_checks"];
+    assert_eq!(checks["decoded_duration_ms"], 10_000);
+    let findings = checks["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 6, "{findings:#?}");
+    assert_eq!(
+        &findings[..5],
+        &[
+            serde_json::json!({"kind":"silent_gap","start_ms":0,"end_ms":2000}),
+            serde_json::json!({"kind":"channel_dropout","channel":"right","start_ms":2500,"end_ms":3500}),
+            serde_json::json!({"kind":"silent_gap","start_ms":4000,"end_ms":6000}),
+            serde_json::json!({"kind":"channel_dropout","channel":"left","start_ms":6000,"end_ms":7000}),
+            serde_json::json!({"kind":"silent_gap","start_ms":8000,"end_ms":10000}),
+        ]
+    );
+    assert_eq!(findings[5]["kind"], "possible_clipping");
+    assert!(findings[5]["near_full_scale_samples"].as_u64().unwrap() > 4_000);
+    let staged = plan
+        .data
+        .changes
+        .iter()
+        .find(|file| file.path.starts_with("iPod_Control/Music/"))
+        .unwrap();
+    assert_eq!(
+        media::payload_hash(&audio).unwrap(),
+        media::payload_hash(&plan.folder.join("files").join(&staged.path)).unwrap()
+    );
+
+    let preview = Command::new(env!("CARGO_BIN_EXE_podsprout"))
+        .arg("--state")
+        .arg(&d.ctx.state)
+        .arg("--device")
+        .arg(&d.root)
+        .args(["--guid", GUID, "apply"])
+        .arg(&plan.folder)
+        .arg("--dry-run")
+        .output()
+        .unwrap();
+    assert!(
+        preview.status.success(),
+        "{}",
+        String::from_utf8_lossy(&preview.stderr)
+    );
+    let stdout = String::from_utf8(preview.stdout).unwrap();
+    assert!(stdout.contains("right channel dropout from 0:02.500 to 0:03.500"));
+    assert!(stdout.contains("Silent gap from 0:08.000 to 0:10.000"));
+    assert!(stdout.contains("Possible clipping"));
+    assert!(!d.root.join(&staged.path).exists());
+}
+
+#[test]
+fn corrupt_audio_stops_import_before_device_writes() {
+    if media::helper("ffmpeg").is_none() {
+        eprintln!("FFmpeg not installed; corrupt audio integration test skipped");
+        return;
+    }
+    let d = Device::new();
+    let original = transaction::hash(&d.root.join(DB)).unwrap();
+    let mut data = fs::read(fixture("tone.m4a")).unwrap();
+    let header = data.windows(4).position(|bytes| bytes == b"mdat").unwrap();
+    let size = u32::from_be_bytes(data[header - 4..header].try_into().unwrap()) as usize;
+    data[header + 4..header - 4 + size].fill(0xff);
+    let file = d.temp.path().join("corrupt.m4a");
+    fs::write(&file, data).unwrap();
+    assert!(
+        media::info(&file).is_ok(),
+        "The header must still be readable"
+    );
+    let mut entry = d.input("Unreadable audio", "Examples");
+    entry.source = file.to_string_lossy().into();
+    let error = service::add(&d.ctx, &[entry], None, false, false)
+        .err()
+        .unwrap();
+    assert!(
+        format!("{error:#}").contains("FFmpeg could not decode audio"),
+        "{error:#}"
+    );
+    assert_eq!(transaction::hash(&d.root.join(DB)).unwrap(), original);
+}
+
 #[cfg(unix)]
 #[test]
 fn youtube_webm_fallback_imports_as_alac_with_source_metadata() {
@@ -511,7 +625,7 @@ set -eu
 while [ "$1" != "--output" ]; do shift; done
 base=${2%.%(ext)s}
 cp "$PODSPROUT_TEST_WEBM" "$base.webm"
-printf '%s\n' '{"title":"WebM example","channel":"Test Channel"}' > "$base.info.json"
+printf '%s\n' '{"title":"WebM example","channel":"Test Channel","duration":8}' > "$base.info.json"
 printf '%s\n' "$base.webm"
 "#,
     )
@@ -547,6 +661,14 @@ printf '%s\n' "$base.webm"
     let applied: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(applied["details"][0]["channel_check"]["status"], "stereo");
     assert_eq!(applied["details"][0]["channel_check"]["imbalanced"], false);
+    let findings = applied["details"][0]["audio_checks"]["findings"]
+        .as_array()
+        .unwrap();
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0]["kind"], "duration_mismatch");
+    assert_eq!(findings[0]["reference"], "video_metadata");
+    assert_eq!(findings[0]["expected_ms"], 8000);
+    assert!(findings[0]["decoded_ms"].as_u64().unwrap() < 1000);
     d.ctx.reload().unwrap();
     let track = &d.ctx.lib().unwrap().tracks[0];
     assert_eq!(track.meta.title, "WebM example");
@@ -701,6 +823,7 @@ fn cli_dry_run_apply_json_and_relative_export_work_end_to_end() {
         preview["details"][0]["channel_check"]["status"],
         "unavailable"
     );
+    assert!(preview["details"][0]["audio_checks"].is_null());
     assert_eq!(preview["details"][0]["playlist"], "Example Mix");
     assert_eq!(
         preview["details"][0]["playlists"],

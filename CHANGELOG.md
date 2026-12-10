@@ -14,5 +14,6 @@
 - A verified device update keeps its success status and backup path if local bookkeeping fails.
 - YouTube's WebM/Opus fallback converts to Apple Lossless with FFmpeg.
 - Import previews use FFmpeg when available to flag silent or substantially quieter audio channels.
+- Pre-import audio checks report timestamped channel dropouts and silent gaps, duration mismatches, and possible clipping.
 
 The Rust implementation has not completed a physical-device playback validation gate. No claim of support for untested models is made.

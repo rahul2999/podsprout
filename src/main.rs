@@ -239,6 +239,12 @@ fn preview(ctx: &mut Context, plan: &mut Plan, action: &Action, json_output: boo
                     let check: media::ChannelCheck = serde_json::from_value(check.clone())?;
                     println!("    {check}");
                 }
+                if let Some(checks) = detail.get("audio_checks").filter(|value| !value.is_null()) {
+                    let checks: media::AudioChecks = serde_json::from_value(checks.clone())?;
+                    for finding in checks.findings {
+                        println!("    Warning: {finding}");
+                    }
+                }
                 if let Some(playlists) = detail["playlists"].as_array() {
                     let names: Vec<_> = playlists.iter().filter_map(Value::as_str).collect();
                     if !names.is_empty() {

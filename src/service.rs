@@ -574,29 +574,31 @@ pub fn add(
     for (index, entry) in entries.iter().enumerate() {
         let folder = plan.folder.join("inputs").join(index.to_string());
         fs::create_dir_all(&folder)?;
-        let (source, mut meta, thumbnail, url) = if entry.source.starts_with("https://") {
-            let canonical = media::youtube_url(&entry.source)?;
-            if sources.contains(&canonical) {
-                plan.data
-                    .notes
-                    .push(format!("Skipped existing video: {canonical}"));
-                continue;
-            }
-            let downloaded = media::youtube(&canonical, &folder)?;
-            (
-                downloaded.audio,
-                downloaded.metadata,
-                downloaded.thumbnail,
-                Some(downloaded.url),
-            )
-        } else {
-            let source = expand_path(&entry.source)
-                .canonicalize()
-                .with_context(|| format!("Audio not found: {}", entry.source))?;
-            let meta = media::tags(&source)?;
-            let url = media::source_url(&source)?;
-            (source, meta, None, url)
-        };
+        let (source, mut meta, thumbnail, url, video_duration_ms) =
+            if entry.source.starts_with("https://") {
+                let canonical = media::youtube_url(&entry.source)?;
+                if sources.contains(&canonical) {
+                    plan.data
+                        .notes
+                        .push(format!("Skipped existing video: {canonical}"));
+                    continue;
+                }
+                let downloaded = media::youtube(&canonical, &folder)?;
+                (
+                    downloaded.audio,
+                    downloaded.metadata,
+                    downloaded.thumbnail,
+                    Some(downloaded.url),
+                    downloaded.duration_ms,
+                )
+            } else {
+                let source = expand_path(&entry.source)
+                    .canonicalize()
+                    .with_context(|| format!("Audio not found: {}", entry.source))?;
+                let meta = media::tags(&source)?;
+                let url = media::source_url(&source)?;
+                (source, meta, None, url, None)
+            };
         if url.as_ref().is_some_and(|url| sources.contains(url)) {
             plan.data
                 .notes
@@ -613,9 +615,13 @@ pub fn add(
             continue;
         }
         let category = entry.category.as_deref().map(category_name).transpose()?;
-        let (audio, converted, channel_check) =
-            media::prepare_import(&source, &folder.join("prepared"))
-                .with_context(|| format!("Could not prepare audio for {}", meta.title))?;
+        let media::PreparedAudio {
+            path: audio,
+            converted,
+            channel_check,
+            checks,
+        } = media::prepare_import(&source, &folder.join("prepared"), video_duration_ms)
+            .with_context(|| format!("Could not prepare audio for {}", meta.title))?;
         let mut cover = if let Some(image) = &entry.cover {
             Some(media::image_input(image, &folder)?)
         } else if media::is_webm(&source) {
@@ -679,6 +685,7 @@ pub fn add(
                 "Encoded audio preserved"
             },
             "channel_check": channel_check,
+            "audio_checks": checks,
             "artwork": cover.is_some(),
             "playlist": playlists.first(),
             "playlists": playlists,

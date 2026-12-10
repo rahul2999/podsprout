@@ -45,7 +45,18 @@ YouTube imports prefer AAC-LC and preserve compatible streams. When yt-dlp selec
 
 With FFmpeg installed, Podsprout decodes each prepared track before building the import plan, for both local and YouTube sources. The preview shows the average left–right difference and warns if a stereo channel is silent or at least 6 dB quieter. It identifies mono separately and reports fully silent tracks. JSON output includes the result in `details[].channel_check`, with per-channel levels in dBFS for measured stereo tracks with signal on both sides.
 
-These warnings flag recordings to listen to before applying. Imports preserve the recording's channel balance. The check compares levels across the whole track. It cannot judge artistic intent or check headphones. If FFmpeg is unavailable, compatible imports still work and the preview reports that the channel check was skipped.
+The same decode runs these checks for each prepared track.
+
+| Check | What appears in the preview |
+|---|---|
+| Channel dropout | Start and end times when one stereo channel stays at or below −50 dBFS RMS and at least 24 dB below the other for 0.5 seconds or more. The other side must be at or above −40 dBFS RMS. |
+| Silent gap | Start and end times for 2 seconds or more at or below −55 dBFS RMS on every channel. This includes silence at the beginning and end. |
+| Duration mismatch | Decoded and expected lengths when they differ by at least 2 seconds or 1% of the expected length, whichever is greater. Expected lengths come from audio metadata and, when supplied by the downloader, video metadata. |
+| Possible clipping | Number of decoded samples at 99.9% of digital full scale or higher and the maximum sample level. The warning requires at least 10 such samples. |
+
+Timestamps are relative to the start of the prepared audio and use approximately 100 ms windows. A warning can reflect an intentional pause, stereo mix, or video introduction. The peak check is a cue to listen for distortion. It does not measure intersample peaks. Decode failures and empty audio stop the import. Quality findings are advisory and do not rebalance, trim, or normalize the audio.
+
+Use `--dry-run` to review the warnings before applying. JSON output includes `details[].audio_checks.decoded_duration_ms` and `details[].audio_checks.findings`. Timed findings include `start_ms` and `end_ms`. If FFmpeg is unavailable, compatible imports still work, the preview reports that the checks were skipped, and `audio_checks` is `null`.
 
 ## Edits and artwork
 
@@ -105,7 +116,7 @@ Every applied update backs up replaced files. `backup` additionally takes a full
 
 `podsprout doctor` lists helpers. Compatible local imports, native tags, artwork and backups require none. Install helpers separately from their official projects or a trusted package manager; Podsprout does not install them automatically.
 
-- [FFmpeg](https://ffmpeg.org/download.html): format conversion, import channel checks, and `verify --decode`.
+- [FFmpeg](https://ffmpeg.org/download.html): format conversion, pre-import audio checks, and `verify --decode`.
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation): individual YouTube downloads. Its standalone releases can avoid a separate Python install. Follow its current JavaScript/runtime requirements; yt-dlp/EJS and a supported runtime are independent of the Podsprout core.
 - curl: HTTPS artwork requests. Native system certificate validation is retained.
 - macOS Swift/Command Line Tools: Apple Vision OCR; otherwise optional Tesseract.
