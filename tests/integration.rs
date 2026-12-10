@@ -459,13 +459,14 @@ printf '%s\n' "$base.webm"
             .env("PODSPROUT_TEST_WEBM", &webm);
         cmd
     };
+    let original = transaction::hash(&d.root.join(DB)).unwrap();
     let missing_helper = add()
         .env("PODSPROUT_FFMPEG", d.temp.path().join("missing-ffmpeg"))
         .output()
         .unwrap();
     assert!(!missing_helper.status.success());
     assert!(String::from_utf8_lossy(&missing_helper.stderr).contains("Install FFmpeg"));
-    assert_eq!(fs::read(d.root.join(DB)).unwrap(), empty_database());
+    assert_eq!(transaction::hash(&d.root.join(DB)).unwrap(), original);
 
     let result = add().output().unwrap();
     assert!(
@@ -589,17 +590,20 @@ fn optional_saved_device_database_is_read_only() {
 fn cli_dry_run_apply_json_and_relative_export_work_end_to_end() {
     let mut d = Device::new();
     let exe = env!("CARGO_BIN_EXE_podsprout");
-    let base = || {
+    let base = |json: bool| {
         let mut cmd = Command::new(exe);
         cmd.arg("--state")
             .arg(&d.ctx.state)
             .arg("--device")
             .arg(&d.root)
-            .args(["--guid", GUID, "--json"])
+            .args(["--guid", GUID])
             .env("PODSPROUT_FFMPEG", "/missing/optional-helper");
+        if json {
+            cmd.arg("--json");
+        }
         cmd
     };
-    let out = base()
+    let out = base(true)
         .arg("add")
         .arg(fixture("tone.m4a"))
         .args([
@@ -620,8 +624,25 @@ fn cli_dry_run_apply_json_and_relative_export_work_end_to_end() {
     );
     let preview: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(preview["status"], "preview");
+    assert_eq!(preview["details"][0]["playlist"], "Example Mix");
+    assert_eq!(
+        preview["details"][0]["playlists"],
+        serde_json::json!(["Example Mix"])
+    );
     assert!(d.ctx.lib().unwrap().tracks.is_empty());
-    let out = base()
+    let saved = base(false)
+        .arg("apply")
+        .arg(preview["plan"].as_str().unwrap())
+        .arg("--dry-run")
+        .output()
+        .unwrap();
+    assert!(
+        saved.status.success(),
+        "{}",
+        String::from_utf8_lossy(&saved.stderr)
+    );
+    assert!(String::from_utf8_lossy(&saved.stdout).contains("Playlists: Example Mix"));
+    let out = base(true)
         .arg("apply")
         .arg(preview["plan"].as_str().unwrap())
         .arg("--yes")
@@ -634,7 +655,8 @@ fn cli_dry_run_apply_json_and_relative_export_work_end_to_end() {
     );
     let applied: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(applied["status"], "applied");
-    let out = base()
+    assert_eq!(applied["details"], preview["details"]);
+    let out = base(true)
         .args(["export", "inventory.json"])
         .current_dir(d.temp.path())
         .output()
@@ -646,7 +668,37 @@ fn cli_dry_run_apply_json_and_relative_export_work_end_to_end() {
     );
     assert!(d.temp.path().join("inventory.json").is_file());
     d.ctx.reload().unwrap();
-    assert_eq!(d.ctx.lib().unwrap().tracks.len(), 1);
+    let lib = d.ctx.lib().unwrap();
+    assert_eq!(lib.tracks.len(), 1);
+    let playlist = lib
+        .playlists
+        .iter()
+        .find(|p| p.name == "Example Mix")
+        .unwrap();
+    assert_eq!(playlist.members, [lib.tracks[0].id]);
+}
+
+#[test]
+fn import_preview_lists_each_playlist_once_and_excludes_the_main_library() {
+    let d = Device::new();
+    let mut without_category = d.input("No Category", "Focus");
+    without_category.category = None;
+    let entries = [
+        d.input("Both Destinations", "Focus"),
+        d.input("Overlapping Destination", "Example Mix"),
+        without_category.clone(),
+    ];
+    let plan = service::add(&d.ctx, &entries, Some("Example Mix"), false, false).unwrap();
+    for (detail, expected) in plan.data.details.iter().zip([
+        serde_json::json!(["Focus", "Example Mix"]),
+        serde_json::json!(["Example Mix"]),
+        serde_json::json!(["Example Mix"]),
+    ]) {
+        assert_eq!(detail["playlists"], expected);
+    }
+    let plan = service::add(&d.ctx, &[without_category], None, false, false).unwrap();
+    assert!(plan.data.details[0]["playlist"].is_null());
+    assert_eq!(plan.data.details[0]["playlists"], serde_json::json!([]));
 }
 
 #[test]

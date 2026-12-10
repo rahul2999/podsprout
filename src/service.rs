@@ -664,7 +664,22 @@ pub fn add(
         if let Some(label) = &entry.category {
             plan.data.labels.insert(track.dbid.clone(), label.clone());
         }
-        plan.data.details.push(json!({"id":track.id,"metadata":meta,"audio":if converted{"Converted to 16-bit/44.1 kHz Apple Lossless"}else{"Encoded audio preserved"},"artwork":cover.is_some(),"playlist":category}));
+        let playlists: Vec<_> = category
+            .into_iter()
+            .chain(playlist.filter(|name| Some(*name) != category))
+            .collect();
+        plan.data.details.push(json!({
+            "id": track.id,
+            "metadata": meta,
+            "audio": if converted {
+                "Converted to 16-bit/44.1 kHz Apple Lossless"
+            } else {
+                "Encoded audio preserved"
+            },
+            "artwork": cover.is_some(),
+            "playlist": playlists.first(),
+            "playlists": playlists,
+        }));
         plan.add(&ctx.root, &path, Some(&audio))?;
         extra.push(raw);
         duplicates.insert(identity);

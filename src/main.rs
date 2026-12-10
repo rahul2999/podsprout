@@ -6,7 +6,7 @@ use podsprout::{
     service::{self, Context, Input, Patch},
     transaction::{self, Plan},
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use std::{
     fs,
     io::{self, IsTerminal, Write},
@@ -235,6 +235,14 @@ fn preview(ctx: &mut Context, plan: &mut Plan, action: &Action, json_output: boo
                     meta["album"].as_str().unwrap_or("")
                 );
                 println!("    {}", detail["audio"].as_str().unwrap_or(""));
+                if let Some(playlists) = detail["playlists"].as_array() {
+                    let names: Vec<_> = playlists.iter().filter_map(Value::as_str).collect();
+                    if !names.is_empty() {
+                        println!("    Playlists: {}", names.join(", "));
+                    }
+                } else if let Some(name) = detail["playlist"].as_str() {
+                    println!("    Playlists: {name}");
+                }
             } else {
                 println!("  {}", serde_json::to_string(detail)?);
             }
